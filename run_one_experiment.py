@@ -16,9 +16,11 @@
 
 import argparse
 import dataclasses
+import json
 import logging
 import os
 import shutil
+import time
 from multiprocessing import pool
 from typing import List, Optional
 
@@ -39,7 +41,7 @@ from experiment import evaluator as exp_evaluator
 from experiment import oss_fuzz_checkout, textcov
 from experiment.benchmark import Benchmark
 from experiment.workdir import WorkDirs
-from llm_toolkit import models, output_parser, prompt_builder, prompts
+from llm_toolkit import claude_cli, models, output_parser, prompt_builder, prompts
 from results import BenchmarkResult, Result, TrialResult
 
 # WARN: Avoid high value for NUM_EVA for local experiments.
@@ -248,7 +250,33 @@ def _fuzzing_pipeline(benchmark: Benchmark, model: models.LLM,
   trial_logger.info('Trial Starts')
 
   # Support custom pipeline.
-  if args.custom_pipeline == 'function_based_prototyper':
+  if args.agent and args.custom_pipeline == 'harness_repair':
+    # A harness for UnitFuzz's L arm: written, then repaired until a run shows
+    # no fault of its own. CrashAnalyzer tells harness bugs (repaired by the
+    # Enhancer) from project crashes (the end); SemanticAnalyzer checks runs
+    # without a crash. No CoverageAnalyzer (coverage is the campaign's job) and
+    # no ContextAnalyzer (UnitFuzz's lifting judges crashes).
+    writer_agents = []
+    if 'gemini' in args.model or 'vertex' in args.model:
+      writer_agents.append(
+          FunctionAnalyzer(trial=trial,
+                           llm=model,
+                           args=args,
+                           benchmark=benchmark))
+    writer_agents += [
+        Prototyper(trial=trial, llm=model, args=args),
+        Enhancer(trial=trial, llm=model, args=args)
+    ]
+    p = pipeline.Pipeline(args=args,
+                          trial=trial,
+                          writing_stage_agents=writer_agents,
+                          analysis_stage_agents=[
+                              SemanticAnalyzer(trial=trial,
+                                               llm=model,
+                                               args=args),
+                              CrashAnalyzer(trial=trial, llm=model, args=args),
+                          ])
+  elif args.custom_pipeline == 'function_based_prototyper':
     p = pipeline.Pipeline(args=args,
                           trial=trial,
                           writing_stage_agents=[
@@ -357,5 +385,22 @@ def run(benchmark: Benchmark, model: models.LLM, args: argparse.Namespace,
                     outdir=work_dirs.base,
                     out_basename='benchmark.yaml')
 
-  return AggregatedResult.from_benchmark_result(
-      _fuzzing_pipelines(benchmark, model, args, work_dirs))
+  # What generating this function's harnesses cost (UnitFuzz's L arm reports it):
+  # wall time, and the `claude -p` calls and dollars this process made for it.
+  # Each benchmark runs in a process of its own (run_all_experiments: a Pool
+  # with maxtasksperchild=1), or one after another in the main process.
+  t0 = time.time()
+  usd0, calls0 = claude_cli.total_cost_usd, claude_cli.total_calls
+  try:
+    return AggregatedResult.from_benchmark_result(
+        _fuzzing_pipelines(benchmark, model, args, work_dirs))
+  finally:
+    with open(os.path.join(work_dirs.base, 'cost.json'), 'w') as f:
+      json.dump(
+          {
+              'seconds': round(time.time() - t0, 1),
+              'usd': round(claude_cli.total_cost_usd - usd0, 4),
+              'calls': claude_cli.total_calls - calls0,
+              'model': args.model,
+              'pipeline': args.custom_pipeline or 'agent',
+          }, f)

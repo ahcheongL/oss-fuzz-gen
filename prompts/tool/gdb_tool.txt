@@ -6,9 +6,6 @@ You can issue GDB commands one at a time and I’ll return each command’s outp
 1. The binary is already loaded with 'gdb /out/{TARGET_NAME}'. You are **inside the GDB session**, not a shell.
 2. **One** GDB command per message.
 3. Each message you send must follow the format below:
-    <reason>
-    A short explanation of why you are issuing this GDB command.
-    </reason>
     <gdb>
     A single GDB command to execute.
     </gdb>

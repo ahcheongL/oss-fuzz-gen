@@ -1,0 +1,7 @@
+homepage: "https://www.sentex.ca/~mwandel/jhead/"
+main_repo: "https://github.com/Matthias-Wandel/jhead"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

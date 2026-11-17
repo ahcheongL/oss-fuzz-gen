@@ -33,7 +33,8 @@ import logger
 import utils
 from data_prep import introspector
 from experiment import benchmark as benchmarklib
-from llm_toolkit.models import LLM, VertexAIModel
+from llm_toolkit.claude_cli import ClaudeCliLlm
+from llm_toolkit.models import LLM, ClaudeCode, VertexAIModel
 from llm_toolkit.prompts import Prompt
 from results import Result
 from tool.base_tool import BaseTool
@@ -339,14 +340,19 @@ class ADKBaseAgent(BaseAgent):
 
     self.benchmark = benchmark
 
-    # For now, ADKBaseAgents only support the Vertex AI Models.
-    if not isinstance(llm, VertexAIModel):
-      raise ValueError(f'{self.name} only supports Vertex AI models.')
+    # ADKBaseAgents support the Vertex AI Models, and Claude through its CLI.
+    if isinstance(llm, ClaudeCode):
+      model = ClaudeCliLlm(model=llm.get_model())
+    elif isinstance(llm, VertexAIModel):
+      model = llm._vertex_ai_model
+    else:
+      raise ValueError(f'{self.name} only supports Vertex AI and Claude Code '
+                       'models.')
 
     # Create the agent using the ADK library
     adk_agent = agents.LlmAgent(
         name=self.name,
-        model=llm._vertex_ai_model,
+        model=model,
         description=description,
         instruction=instruction,
         tools=tools or [],

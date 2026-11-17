@@ -42,6 +42,10 @@ class AnalysisStage(BaseStage):
         # If it's true bug, save result and execute the ContextAnalyzer
         if (isinstance(agent_result, AnalysisResult) and
             agent_result.crash_result and agent_result.crash_result.true_bug):
+          if not any(a.name == 'ContextAnalyzer' for a in self.agents):
+            # The harness_repair pipeline: a crash in the project ends the
+            # repair; whether it is feasible is left to the caller.
+            return agent_result
           result_history.append(agent_result)
           # Then, execute the ContextAnalyzer agent to analyze the crash.
           agent = self.get_agent(agent_name='ContextAnalyzer')

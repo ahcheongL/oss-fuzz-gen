@@ -15,7 +15,10 @@
 Use it as a usual module locally, or as script in cloud builds.
 """
 import argparse
+import base64
+import hashlib
 import os
+import re
 import subprocess as sp
 from typing import Optional
 
@@ -167,6 +170,30 @@ class CrashAnalyzer(BaseAgent):
     return self._container_handle_invalid_tool_usage(
         [self.gdb_tool, self.bash_tool], cur_round, response, prompt)
 
+  def _recover_artifact(self, run_result: RunResult) -> bool:
+    """Writes the crashing testcase from the run log's `Base64:` line into the
+    artifacts directory and points |run_result| at it."""
+    try:
+      with open(run_result.log_path, errors='replace') as f:
+        found = re.findall(r'^Base64: (\S+)$', f.read(), re.MULTILINE)
+    except OSError:
+      return False
+    if not found:
+      logger.error('No Base64 testcase in %s', run_result.log_path,
+                   trial=self.trial)
+      return False
+    data = base64.b64decode(found[-1])
+    path = os.path.join(run_result.work_dirs.base, 'artifacts',
+                        f'recovered-{self.trial:02d}',
+                        'crash-' + hashlib.sha1(data).hexdigest())
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+      f.write(data)
+    run_result.artifact_path = path
+    logger.info('Recovered the crashing testcase from the log: %s', path,
+                trial=self.trial)
+    return True
+
   def execute(self, result_history: list[Result]) -> AnalysisResult:
     """Executes the agent based on previous run result."""
     WorkDirs(self.args.work_dirs.base, keep=True)
@@ -179,6 +206,13 @@ class CrashAnalyzer(BaseAgent):
       logger.error('Artifact path %s does not exist',
                    last_result.artifact_path,
                    trial=self.trial)
+      # The crash file was not copied out of the run (seen with jhead's
+      # DoCommand). libFuzzer prints a small testcase as `Base64: ...`; without
+      # it there is nothing for gdb to run, and the cycle goes on.
+      if not self._recover_artifact(last_result):
+        return AnalysisResult(author=self,
+                              run_result=last_result,
+                              chat_history={self.name: ''})
 
     # TODO(dongge): Move these to oss_fuzz_checkout.
     generated_target_name = os.path.basename(benchmark.target_path)

@@ -40,7 +40,7 @@ from vertexai.preview.generative_models import (ChatSession, GenerationResponse,
                                                 GenerativeModel)
 from vertexai.preview.language_models import CodeGenerationModel
 
-from llm_toolkit import prompts
+from llm_toolkit import claude_cli, prompts
 from utils import retryable
 
 logger = logging.getLogger(__name__)
@@ -624,6 +624,122 @@ class ClaudeSonnetV3D5(Claude):
 
   name = 'vertex_ai_claude-3-5-sonnet'
   _vertex_ai_model = 'claude-3-5-sonnet@20240620'
+
+
+class ClaudeCode(LLM):
+  """Claude through the Claude Code CLI (`claude -p`), on a subscription.
+
+  A chat client is a CLI session: its first message starts the session with
+  the prompt's system part as the system prompt, and later ones resume it.
+  The ADK agents run on it through `claude_cli.ClaudeCliLlm`. Names avoid
+  'vertex' and 'gemini', so FunctionAnalyzer stays off as for other non-Vertex
+  models.
+  """
+
+  _cli_model = ''
+  context_window = 200000
+
+  # ================================ Prompt ================================ #
+  def estimate_token_num(self, text) -> int:
+    """Estimates the number of tokens in |text|."""
+    # No tokenizer without the API; about 4 characters per token.
+    if not isinstance(text, str):
+      text = ''.join(str(m.get('content', '')) for m in text)
+    return len(text) // 4
+
+  def prompt_type(self) -> type[prompts.Prompt]:
+    """Returns the expected prompt type."""
+    # Plain text, as for the Gemini models: the ADK agents (ContextAnalyzer)
+    # take their instructions and messages as strings.
+    return prompts.TextPrompt
+
+  def get_model(self) -> str:
+    return self._cli_model
+
+  def _split(self, prompt: prompts.Prompt) -> tuple[str, str]:
+    """Returns the system and the user text of |prompt|."""
+    # A text prompt is all user text; the CLI's system prompt stays generic.
+    return '', prompt.gettext()
+
+  def _run(self,
+           prompt: str,
+           system: str = '',
+           client: Optional[dict] = None,
+           **kwargs) -> str:
+    if self.temperature_list or self.temperature != TEMPERATURE:
+      logger.info('claude -p has no temperature; ignoring %s',
+                  self.temperature_list or self.temperature)
+    model = (client or {}).get('model', self._cli_model)
+    try:
+      return self.with_retry_on_error(
+          lambda: claude_cli.run(prompt, model, system, **kwargs),
+          [claude_cli.ClaudeCliError])
+    except claude_cli.ClaudeCliRefusal:
+      fallback = claude_cli.REFUSAL_FALLBACK.get(model)
+      if not fallback:
+        raise
+      # As the CLI does for agentsys: the message, and the rest of the
+      # session, go to the fallback model.
+      logger.warning('%s refused the message; the session goes on as %s', model,
+                     fallback)
+      if client is not None:
+        client['model'] = fallback
+      return self.with_retry_on_error(
+          lambda: claude_cli.run(prompt, fallback, system, **kwargs),
+          [claude_cli.ClaudeCliError])
+
+  # ============================== Generation ============================== #
+  def query_llm(self, prompt: prompts.Prompt, response_dir: str) -> None:
+    """Queries Claude and stores the responses in |response_dir|."""
+    if self.ai_binary:
+      raise ValueError(f'Claude does not use local AI binary: {self.ai_binary}')
+    system, user = self._split(prompt)
+    for index in range(self.num_samples):
+      self._save_output(index, self._run(user, system), response_dir)
+
+  def ask_llm(self, prompt: prompts.Prompt) -> str:
+    """Queries Claude a single prompt and returns its response."""
+    system, user = self._split(prompt)
+    return self._run(user, system)
+
+  def get_chat_client(self, model: Any) -> Any:
+    """Returns a new chat session."""
+    del model
+    return {'session': claude_cli.new_session(), 'started': False}
+
+  def chat_llm(self, client: Any, prompt: prompts.Prompt) -> str:
+    """Queries Claude in the given chat session and returns the response."""
+    system, user = self._split(prompt)
+    if client['started']:
+      user = f'{system}\n\n{user}' if system else user
+    response = self._run(user,
+                         system,
+                         client,
+                         session=client['session'],
+                         resume=client['started'])
+    client['started'] = True
+    return response
+
+  def chat_llm_with_tools(self, client: Any, prompt: Optional[prompts.Prompt],
+                          tools) -> Any:
+    """Queries the LLM in the given chat session with tools."""
+    # Only FunctionToolPrototyper uses this, with OpenAI's responses API.
+    raise NotImplementedError('ClaudeCode has no OpenAI-style tool calls; '
+                              'its agents call tools through <bash> tags.')
+
+
+class ClaudeCodeSonnet(ClaudeCode):
+  """Claude Sonnet 5.5, as in UnitFuzz's runs."""
+
+  name = 'claude-code-sonnet'
+  _cli_model = 'claude-sonnet-5-5'
+
+
+class ClaudeCodeOpus(ClaudeCode):
+  """Claude Opus 5.5."""
+
+  name = 'claude-code-opus'
+  _cli_model = 'claude-opus-5-5'
 
 
 class GoogleModel(LLM):

@@ -6,16 +6,11 @@ Use the bash tool to investigate files in the fuzz target's build environment. T
 1. STRICTLY Only One Bash Command per message:
     * **DO NOT** send multiple bash commands in each message.
 2. Execute Bash Command Message Structure:
-    * Reason for the Command:
-        * Explain the reason for running the command.
-        * Wrap this explanation within <reason> and </reason> tags.
     * Bash Command:
         * Provide the bash command to execute.
         * Wrap the command with <bash> and </bash> tags.
+        * Send only the command: no explanation before or after it.
     * Format Example:
-        <reason>
-        I want to locate the source file containing the definition of the function-under-test to examine its implementation.
-        </reason>
         <bash>
         grep -rn 'function_name(' /src/project-name/
         </bash>
@@ -61,52 +56,31 @@ Use the bash tool to investigate files in the fuzz target's build environment. T
 
 <example usages>
 Command 1. Start by locating the function's definition and understand its parameters, e.g.:
-    <reason>
-    To find the definition of `my_function` in the project directory and understand its implementation details.
-    </reason>
     <bash>
     grep -rn 'my_function(' /src/project/
     </bash>
 Command 2. Identify Required Headers:
-    <reason>
-    To identify the header files in the project directory that declare `my_function`.
-    </reason>
     <bash>
     grep -rn 'my_function' /src/project/ --include=*.h
     </bash>
 Command 3. Locate Custom Type Definitions:
-    <reason>
-    To find the definition of the custom type `CustomType` used by `my_function`.
-    </reason>
     <bash>
     grep -rn 'typedef.*CustomType' /src/project/
     </bash>
 Command 4. Examine Existing Fuzz Targets:
-    <reason>
-    To see how existing fuzz targets include headers and initialize variables in the `LLVMFuzzerTestOneInput` function.
-    </reason>
     <bash>
     cat {FUZZ_TARGET_PATH}
     </bash>
     * Remember you can use the same command on other example fuzz targets under the same parent directory as `{FUZZ_TARGET_PATH}`.
 Command 5. Check Build Script for Compilation Flags and Libraries:
-    <reason>
-    To check which compiler flags and libraries are used in the build script.
-    </reason>
     <bash>
     cat /src/build.bk.sh
     </bash>
 Command 6. Verify Available Libraries:
-    <reason>
-    To list the built libraries to verify that the necessary libraries are available.
-    </reason>
     <bash>
     ls /src/project/build/libs/
     </bash>
 Command 7. Understand Environment Variables:
-    <reason>
-    To check if any environment variables related to the project are set.
-    </reason>
     <bash>
     printenv | grep 'PROJECT_VARIABLE'
     </bash>

@@ -114,9 +114,12 @@ class ProjectContainerTool(BaseTool):
   def _start_docker_container(self) -> str:
     """Runs the project's OSS-Fuzz image as a background container and returns
     the container ID."""
+    # No network: the agents' commands run here, and must not reach the
+    # project's later history (fixes, PoCs). The image holds what `compile`
+    # needs.
     run_container_command = [
-        'docker', 'run', '-d', '-t', '--entrypoint=/bin/bash', '-e',
-        f'FUZZING_LANGUAGE={self.benchmark.language}', self.image_name
+        'docker', 'run', '-d', '-t', '--network=none', '--entrypoint=/bin/bash',
+        '-e', f'FUZZING_LANGUAGE={self.benchmark.language}', self.image_name
     ]
     result = self._execute_command(run_container_command)
     if result.returncode:
