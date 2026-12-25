@@ -1,0 +1,7 @@
+homepage: "https://fasttext.cc"
+main_repo: "https://github.com/facebookresearch/fastText"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

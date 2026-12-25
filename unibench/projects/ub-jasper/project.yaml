@@ -1,0 +1,7 @@
+homepage: "https://github.com/jasper-software/jasper"
+main_repo: "https://github.com/jasper-software/jasper"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

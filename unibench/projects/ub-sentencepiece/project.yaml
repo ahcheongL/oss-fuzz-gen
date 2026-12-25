@@ -1,0 +1,7 @@
+homepage: "https://github.com/google/sentencepiece"
+main_repo: "https://github.com/google/sentencepiece"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

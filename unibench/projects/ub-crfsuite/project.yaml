@@ -1,0 +1,7 @@
+homepage: "http://www.chokkan.org/software/crfsuite/"
+main_repo: "https://github.com/chokkan/crfsuite"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

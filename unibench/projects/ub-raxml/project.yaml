@@ -1,0 +1,7 @@
+homepage: "https://github.com/stamatak/standard-RAxML"
+main_repo: "https://github.com/stamatak/standard-RAxML"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

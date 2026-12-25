@@ -1,0 +1,7 @@
+homepage: "https://nbisweden.github.io/MrBayes/"
+main_repo: "https://github.com/NBISweden/MrBayes"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

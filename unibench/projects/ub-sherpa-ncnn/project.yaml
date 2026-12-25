@@ -1,0 +1,7 @@
+homepage: "https://github.com/k2-fsa/sherpa-ncnn"
+main_repo: "https://github.com/k2-fsa/sherpa-ncnn"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

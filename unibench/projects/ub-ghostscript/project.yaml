@@ -1,0 +1,7 @@
+homepage: "https://www.ghostscript.com"
+main_repo: "https://github.com/ArtifexSoftware/ghostpdl"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

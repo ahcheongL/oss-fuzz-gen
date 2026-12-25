@@ -1,0 +1,7 @@
+homepage: "https://www.gnu.org/software/binutils/"
+main_repo: "https://sourceware.org/git/binutils-gdb.git"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

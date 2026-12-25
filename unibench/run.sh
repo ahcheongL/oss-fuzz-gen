@@ -41,17 +41,10 @@ set -a
 . ~/.config/ofg_acl.env
 set +a
 
-rm -rf "$OSS_FUZZ_DIR/projects/$PROJECT"
-cp -r "$OFG/unibench/projects/$PROJECT" "$OSS_FUZZ_DIR/projects/"
-
-echo "[+] Fuzz Introspector report for $PROJECT"
-(cd "$OSS_FUZZ_DIR" && $PY "$FI_DIR/oss_fuzz_integration/runner.py" \
-  introspector "$PROJECT" 1 --disable-webserver)
+"$OFG/unibench/prepare.sh" "$PROJECT"
 
 echo "[+] Fuzz Introspector webapp"
 curl --silent http://localhost:8080/api/shutdown || true
-(cd "$FI_DIR/tools/web-fuzzing-introspection/app/static/assets/db/" &&
-  $PY ./web_db_creator_from_summary.py --local-oss-fuzz "$OSS_FUZZ_DIR")
 (cd "$FI_DIR/tools/web-fuzzing-introspection/app/" &&
   FUZZ_INTROSPECTOR_LOCAL_OSS_FUZZ=$OSS_FUZZ_DIR $PY ./main.py >> /dev/null 2>&1 &)
 until curl --silent 127.0.0.1:8080 | grep -q Fuzzing; do sleep 5; done

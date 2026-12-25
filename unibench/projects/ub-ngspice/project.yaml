@@ -1,0 +1,7 @@
+homepage: "https://ngspice.sourceforge.io"
+main_repo: "https://sourceforge.net/projects/ngspice/"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

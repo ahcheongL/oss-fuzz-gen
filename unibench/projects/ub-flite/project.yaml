@@ -1,0 +1,7 @@
+homepage: "http://www.festvox.org/flite/"
+main_repo: "https://github.com/festvox/flite"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

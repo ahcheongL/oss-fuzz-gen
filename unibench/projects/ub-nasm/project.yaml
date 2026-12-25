@@ -1,0 +1,7 @@
+homepage: "https://www.nasm.us"
+main_repo: "https://github.com/netwide-assembler/nasm"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

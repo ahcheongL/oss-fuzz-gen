@@ -1,0 +1,7 @@
+homepage: "https://graphviz.org"
+main_repo: "https://gitlab.com/graphviz/graphviz"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

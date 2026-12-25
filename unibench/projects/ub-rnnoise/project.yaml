@@ -1,0 +1,7 @@
+homepage: "https://github.com/xiph/rnnoise"
+main_repo: "https://github.com/xiph/rnnoise"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

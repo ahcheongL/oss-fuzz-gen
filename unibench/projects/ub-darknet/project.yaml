@@ -1,0 +1,7 @@
+homepage: "https://pjreddie.com/darknet/"
+main_repo: "https://github.com/pjreddie/darknet"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

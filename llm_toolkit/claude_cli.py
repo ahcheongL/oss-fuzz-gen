@@ -72,7 +72,7 @@ REFUSAL_FALLBACK = {'claude-sonnet-5-5': 'claude-sonnet-5'}
 REFUSAL_RETRIES = 3
 
 # The CLI's --effort for every call ('' leaves the CLI's default).
-EFFORT = 'low'
+EFFORT = ''
 
 
 def _session_file(session: str, cwd: str) -> str:

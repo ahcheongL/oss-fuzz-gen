@@ -1,0 +1,7 @@
+homepage: "https://yosyshq.net/yosys/"
+main_repo: "https://github.com/YosysHQ/yosys"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

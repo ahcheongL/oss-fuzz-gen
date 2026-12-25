@@ -1,0 +1,7 @@
+homepage: "https://github.com/ggml-org/llama.cpp"
+main_repo: "https://github.com/ggml-org/llama.cpp"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

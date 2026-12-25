@@ -1,0 +1,7 @@
+homepage: "https://github.com/ggml-org/whisper.cpp"
+main_repo: "https://github.com/ggml-org/whisper.cpp"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

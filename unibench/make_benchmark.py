@@ -15,9 +15,11 @@
 """Writes a benchmark YAML for the functions a UnitFuzz analysis selected.
 
     unibench/make_benchmark.py PROJECT ANALYSIS -o OUT.yaml [-e ENDPOINT]
+    unibench/make_benchmark.py PROJECT --functions F... -o OUT.yaml [-e ENDPOINT]
 
 ANALYSIS is a UnitFuzz analysis directory (its state.json lists the selected
-functions, in selection order). Signatures, parameters and the project's fuzz
+functions, in selection order); --functions names them instead (UnitFuzz's L
+arm asks for one function at a time, as its selector picks it). Signatures, parameters and the project's fuzz
 target come from the Fuzz Introspector instance at ENDPOINT, built for PROJECT
 by unibench/run.sh. Functions the introspector does not know are reported and
 left out.
@@ -26,6 +28,8 @@ left out.
 import argparse
 import json
 import os
+import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,10 +46,83 @@ def selected_functions(analysis: str) -> list[str]:
   return list(state['functions'])
 
 
+_ALL_FUNCTIONS: dict[str, list[dict]] = {}
+
+
+def _norm(name: str) -> str:
+  """NAME without blanks, ABI tags and the standard library's inline
+  namespaces (the introspector's build uses libc++, the unibench build
+  libstdc++)."""
+  name = re.sub(r'\[abi:[^\]]*\]', '', name)
+  name = re.sub(r'std::(__1|__cxx11)::', 'std::', name)
+  return re.sub(r'\s+', '', name)
+
+
+def _bare(name: str) -> str:
+  """NAME without its parameter list and trailing qualifiers, normalized."""
+  name = _norm(name)
+  name = re.sub(r'(const|volatile|&&|&|noexcept)+$', '', name)
+  if name.endswith(')'):
+    depth = 0
+    for i in range(len(name) - 1, -1, -1):
+      depth += {')': 1, '(': -1}.get(name[i], 0)
+      if depth == 0:
+        return name[:i]
+  return name
+
+
+def _without_return_type(name: str) -> str:
+  """'void MeCab::itoa<int>' -> 'MeCab::itoa<int>' (a blank outside <>)."""
+  depth = 0
+  for i, c in enumerate(name):
+    depth += {'<': 1, '>': -1}.get(c, 0)
+    if c == ' ' and depth == 0:
+      return name[i + 1:]
+  return name
+
+
+def _demangle(name: str) -> str:
+  if not name.startswith('_Z'):
+    return name
+  try:
+    return subprocess.run(['c++filt', name], capture_output=True, text=True,
+                          check=True).stdout.strip()
+  except (OSError, subprocess.CalledProcessError):
+    return name
+
+
+def introspector_name(project: str, name: str) -> str:
+  """The introspector's function_name for NAME, or ''.
+
+  The introspector finds a C++ function only by its full name with the
+  parameter types ('ns::C::f(int, char *)'); UnitFuzz names it without them
+  ('ns::C::f'), sometimes with the return type ('void ns::f<int>'), or
+  mangled for libstdc++ where the introspector's build uses libc++. Of
+  several overloads the first is taken, unless the parameter types match."""
+  if project not in _ALL_FUNCTIONS:
+    _ALL_FUNCTIONS[project] = introspector.query_introspector_all_functions(
+        project)
+  functions = _ALL_FUNCTIONS[project]
+  for f in functions:
+    if f.get('raw_function_name') == name:
+      return f.get('function_name', '')
+  plain = _demangle(name)
+  full = _norm(plain)
+  for f in functions:  # same parameter types (a demangled overload)
+    if '(' in full and _norm(f.get('function_name', '')) == full:
+      return f['function_name']
+  for key in (_bare(plain), _bare(_without_return_type(plain))):
+    for f in functions:
+      if _bare(f.get('function_name', '')) == key:
+        return f['function_name']
+  return ''
+
+
 def main() -> int:
   ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   ap.add_argument('project')
-  ap.add_argument('analysis')
+  ap.add_argument('analysis', nargs='?')
+  ap.add_argument('--functions', nargs='+')
   ap.add_argument('-o', '--out', required=True)
   ap.add_argument('-e',
                   '--endpoint',
@@ -69,9 +146,17 @@ def main() -> int:
     return 1
 
   benchmarks, missing = [], []
-  for name in selected_functions(args.analysis):
+  if bool(args.analysis) == bool(args.functions):
+    ap.error('give ANALYSIS or --functions')
+  names = args.functions or selected_functions(args.analysis)
+  for name in names:
     function = introspector.query_introspector_target_function(
         args.project, name)
+    if not function:
+      full = introspector_name(args.project, name)
+      if full:
+        function = introspector.query_introspector_target_function(
+            args.project, full)
     if not function:
       missing.append(name)
       continue

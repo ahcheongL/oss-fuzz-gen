@@ -1,0 +1,7 @@
+homepage: "http://www.microbesonline.org/fasttree/"
+main_repo: "https://github.com/morgannprice/fasttree"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

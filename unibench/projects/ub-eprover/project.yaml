@@ -1,0 +1,7 @@
+homepage: "https://www.eprover.org"
+main_repo: "https://github.com/eprover/eprover"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

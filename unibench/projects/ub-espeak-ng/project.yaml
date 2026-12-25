@@ -1,0 +1,7 @@
+homepage: "https://github.com/espeak-ng/espeak-ng"
+main_repo: "https://github.com/espeak-ng/espeak-ng"
+language: c
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

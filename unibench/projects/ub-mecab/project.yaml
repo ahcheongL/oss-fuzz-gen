@@ -1,0 +1,7 @@
+homepage: "https://taku910.github.io/mecab/"
+main_repo: "https://github.com/taku910/mecab"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer

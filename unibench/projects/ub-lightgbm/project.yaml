@@ -1,0 +1,7 @@
+homepage: "https://lightgbm.readthedocs.io"
+main_repo: "https://github.com/microsoft/LightGBM"
+language: c++
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer
